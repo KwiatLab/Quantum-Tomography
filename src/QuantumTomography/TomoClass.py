@@ -657,8 +657,6 @@ class Tomography:
                 [starting_matrix, inten_linear] = self.tomography_LINEAR(
                     coincidences, measurements_pures, overall_norms
                 )
-                # Currently linear tomography gets the phase wrong. So a temporary fix is to just transpose it.
-                starting_matrix = starting_matrix.transpose()
                 starting_matrix = make_positive(starting_matrix)
                 starting_matrix = starting_matrix / np.trace(starting_matrix)
             except:
@@ -1248,12 +1246,10 @@ class Tomography:
                 # Changed from tensor_product to np.kron
                 meas_basis_pures = np.kron(meas_basis_pures, meas_pure)
             for k in range(2**nbits):
-                meas_basis_densities[k, :, :] = np.outer(
-                    meas_basis_pures[:, k].conj().transpose(), meas_basis_pures[:, k]
-                )
+                meas_basis_densities[k, :, :] = np.outer(meas_basis_pures[k], meas_basis_pures[k].conj())
             for k in range(self.getNumCoinc()):
                 for l in range(2**nbits):
-                    measurements_pures[j * n_coinc + k, :] = meas_basis_pures[:, k].conj().transpose()
+                    measurements_pures[j * n_coinc + k, :] = meas_basis_pures[k]
                     measurements_densities[j, k, :, :] = (
                         measurements_densities[j, k, :, :] + meas_basis_densities[l, :, :] * crosstalk[k, l]
                     )
