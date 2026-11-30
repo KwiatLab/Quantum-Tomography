@@ -140,10 +140,9 @@ def get_all_measurements_from_data(tomo_data) -> np.ndarray:
         # Get all of the densities used in this Measurement
         projections = [np.array(tomo_data["measurement_states"][name], dtype=np.complex128) for name in datum["basis"]]
         for projection in projections:
-            projections /= np.linalg.norm(projection)
+            projection /= np.linalg.norm(projection)
 
         all_projections.append(np.array(projections).flatten())
-    print("Projections", all_projections)
     return np.array(all_projections)
 
 
