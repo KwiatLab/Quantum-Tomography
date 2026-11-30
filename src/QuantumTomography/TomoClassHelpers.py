@@ -89,7 +89,7 @@ def maxlike_fitness_hedged(t, coincidences, accidentals, measurements, bet, over
     for j in range(len(prediction)):
         prediction[j] = overall_norms[j] * np.real(np.trace(np.dot(measurements[j, :, :], rhog))) + accidentals[j]
         prediction[j] = np.max([prediction[j], 0.01])
-    hedge = np.repeat(np.real((bet * np.log(np.linalg.det(rhog))) / len(prediction)), len(prediction))
+    hedge = np.repeat(np.real((bet * np.log(np.linalg.det(rhog / np.trace(rhog)))) / len(prediction)), len(prediction))
     val = np.sqrt(np.real((((prediction - coincidences) ** 2) / (2 * prediction)) - hedge) + 1000)
     return np.real(val)
 
