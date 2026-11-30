@@ -81,7 +81,7 @@ class ConfDict(MutableMapping):
         if isinstance(value, str):
             if value.lower() == "yes" or value.lower() == "true" or value.lower() == "t" or value.lower() == "y":
                 value = 1
-            elif value.lower() == "no" or value.lower() == "false" or value.lower() == "f" or value.lower() == "f":
+            elif value.lower() == "no" or value.lower() == "false" or value.lower() == "f" or value.lower() == "n":
                 value = 0
             elif (
                 value.upper() == "LINEAR" or value.upper() == "MLE" or value.upper() == "HMLE" or value.upper() == "BME"
