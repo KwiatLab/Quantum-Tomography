@@ -739,13 +739,12 @@ class Tomography:
         elif not (len(overall_norms.shape) == 1 and overall_norms.shape[0] == coincidences.shape[0]):
             raise ValueError("Invalid intensities array")
 
-        init_intensity = np.mean(np.multiply(coincidences, 1 / overall_norms)) * (starting_matrix.shape[0])
+        coincidences = np.real(coincidences).flatten()
+        init_intensity = np.mean(coincidences / overall_norms) * (starting_matrix.shape[0])
         starting_tvals = density2t(starting_matrix)
         starting_tvals = starting_tvals + 0.0001
         starting_tvals = starting_tvals * np.sqrt(init_intensity)
 
-        coincidences = np.real(coincidences)
-        coincidences = coincidences.flatten()
         accidentals = accidentals.flatten()
 
         final_tvals = leastsq(
@@ -802,13 +801,12 @@ class Tomography:
         elif not (len(overall_norms.shape) == 1 and overall_norms.shape[0] == coincidences.shape[0]):
             raise ValueError("Invalid intensities array")
 
-        init_intensity = np.mean(np.multiply(coincidences, 1 / overall_norms)) * (starting_matrix.shape[0])
+        coincidences = np.real(coincidences).flatten()
+        init_intensity = np.mean(coincidences / overall_norms) * (starting_matrix.shape[0])
         starting_tvals = density2t(starting_matrix)
         starting_tvals = starting_tvals + 0.0001
         starting_tvals = starting_tvals * np.sqrt(init_intensity)
 
-        coincidences = np.real(coincidences)
-        coincidences = coincidences.flatten()
         accidentals = accidentals.flatten()
 
         bet = self.conf["Beta"]
