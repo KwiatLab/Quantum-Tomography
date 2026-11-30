@@ -21,6 +21,7 @@ OLD_FORMAT_CONFIG_KEYS = [
     "bellstate",
     "doerrorestimation",
     "dodriftcorrection",
+    "doaccidentalcorrection",
     "window",
     "efficiency",
     "method",
