@@ -45,12 +45,30 @@ val : float
 """
 
 
-def maxlike_fitness(t, coincidences, accidentals, measurements, overall_norms):
+def is_whole(values):
+    values = np.real(np.asarray(values, dtype=complex))
+    return bool(np.all(np.isclose(values, np.round(values), rtol=0, atol=1e-9)))
+
+
+def prediction_floor(coincidences):
+    """Smallest predicted count allowed in the likelihood.
+
+    For photon counts this is 0.01 photons. Normalised counts (not whole numbers) have no photon scale,
+    so the floor is 1e-6 of the largest count instead, which makes the fit unchanged when all counts are
+    scaled by a common factor.
+    """
+    coincidences = np.abs(np.real(coincidences))
+    if is_whole(coincidences) or not np.any(coincidences > 0):
+        return 0.01
+    return 1e-6 * coincidences.max()
+
+
+def maxlike_fitness(t, coincidences, accidentals, measurements, overall_norms, floor=0.01):
     rhog = t_to_density(t, normalize=False)
     prediction = np.zeros_like(coincidences)
     for j in range(len(prediction)):
         prediction[j] = overall_norms[j] * np.real(np.trace(np.dot(measurements[j, :, :], rhog))) + accidentals[j]
-        prediction[j] = np.max([prediction[j], 0.01])
+        prediction[j] = np.max([prediction[j], floor])
     log_like = (prediction - coincidences) / np.sqrt(prediction)
     return np.real(log_like)
 
