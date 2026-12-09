@@ -56,6 +56,51 @@ def maxlike_fitness(t, coincidences, accidentals, measurements, overall_norms):
 
 
 """
+maxlike_jacobian(t, coincidences, accidentals, measurements, overall_norms)
+Desc: Analytic Jacobian of maxlike_fitness with respect to the t values.
+
+Passed to scipy.optimize.leastsq as Dfun. Without it, leastsq estimates the Jacobian by finite
+differences with a step proportional to |t|, which gives zero or noisy columns for t values near 0
+(nearly pure states), so the fit stalls before reaching the maximum likelihood.
+
+Parameters
+----------
+Same as maxlike_fitness.
+
+Returns
+-------
+jac : ndarray with shape = (number of measurements, number of t values)
+    d(maxlike_fitness)/dt.
+"""
+
+
+def maxlike_jacobian(t, coincidences, accidentals, measurements, overall_norms):
+    T = t_matrix(t)
+    MT = measurements @ T
+    # prediction_j = norm_j * tr(M_j T T^dagger) + accidental_j, as in maxlike_fitness
+    prediction = overall_norms * np.real(np.einsum("kij,ij->k", MT, T.conj())) + accidentals
+    clipped = prediction < 0.01
+    prediction = np.maximum(prediction, 0.01)
+    # d/dp of (p - n)/sqrt(p); zero where maxlike_fitness clips the prediction
+    dr_dp = np.where(clipped, 0.0, (prediction + coincidences) / (2 * prediction**1.5)) * overall_norms
+    # d tr(M T T^dagger)/dT_rc = 2 (M T)_rc: real part for a real t value, imaginary part for an imaginary one
+    rows, cols, imag = t_matrix_indices(T.shape[0])
+    dp_dT = 2 * MT[:, rows, cols]
+    return dr_dp[:, None] * np.where(imag, dp_dT.imag, dp_dT.real)
+
+
+def t_matrix_indices(d):
+    # (row, column, is imaginary part) of each t value, in the order t_matrix reads them
+    rows, cols, imag = [], [], []
+    for j in range(d):
+        for is_imag in [False, True] if j > 0 else [False]:
+            rows += range(j, d)
+            cols += range(d - j)
+            imag += [is_imag] * (d - j)
+    return np.array(rows), np.array(cols), np.array(imag)
+
+
+"""
 maxlike_fitness_hedged(t, coincidences, accidentals, measurements, prediction, bet)
 Desc: Calculates the diffrence between the current predicted state data and the actual data using hedged maximum likelihood.
 
