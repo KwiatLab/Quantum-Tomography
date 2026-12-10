@@ -1848,6 +1848,9 @@ class Tomography:
     """
     getBellSettings(bounds)
     Desc: Returns the optimal measurment settings for the CHSH bell inequality. In Progress, have not checked.
+    Rows are [name, value] without error estimation, and [name, error, value] with it.
+    The rows are s (the CHSH value) and the angles a, a', b, b' in radians.
+    The error-estimation order will change to [name, value, error] in a future version.
     """
 
     def getBellSettings(self, partsize_init=9, partsize=5, t=3, bounds=-1):
@@ -1864,7 +1867,7 @@ class Tomography:
         states = np.array(self.mont_carlo_states, dtype="O")[: bounds + 1, :]
 
         if bounds > 0:
-            return getBellSettings_helper_bounds(states[:, 0], rho, partsize_init, partsize, t, bounds)
+            return getBellSettings_helper_bounds(states[:, 0], partsize_init, partsize, t)
         else:
             return getBellSettings_helper(rho, partsize_init, partsize, t)
 
