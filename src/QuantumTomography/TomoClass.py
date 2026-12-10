@@ -506,7 +506,7 @@ class Tomography:
                             if assignment[1].isdigit():
                                 self.conf["Window"] = np.array([int(assignment[1])])
                             else:
-                                self.conf["Window"] = np.array(assignment[1])
+                                self.conf["Window"] = parse_np_array(assignment[1])
 
                         elif variable_name == "beta":
                             self.conf["Beta"] = float(assignment[1])
@@ -655,7 +655,7 @@ class Tomography:
         if method.upper() == "LINEAR" or not isinstance(starting_matrix, np.ndarray):
             try:
                 [starting_matrix, inten_linear] = self.tomography_LINEAR(
-                    coincidences, measurements_pures, overall_norms
+                    coincidences, measurements_pures, overall_norms, accidentals
                 )
                 # Currently linear tomography gets the phase wrong. So a temporary fix is to just transpose it.
                 starting_matrix = starting_matrix.transpose()
@@ -1141,7 +1141,7 @@ class Tomography:
         The predicted overall intensity used to normalize the state.
     """
 
-    def tomography_LINEAR(self, coincidences, measurements, overall_norms=-1):
+    def tomography_LINEAR(self, coincidences, measurements, overall_norms=-1, accidentals=0):
         # If overall_norms not given then assume uniform
         if not isinstance(overall_norms, np.ndarray):
             overall_norms = np.ones(coincidences.shape[0])
@@ -1154,7 +1154,7 @@ class Tomography:
         stokes_measurements = (
             np.array([get_stokes_parameters(m, pauli_basis) for m in measurements]) / 2 ** self.getNumQubits()
         )
-        freq_array = coincidences / overall_norms
+        freq_array = (coincidences - np.ravel(accidentals)) / overall_norms
 
         B_inv = np.linalg.inv(np.matmul(stokes_measurements.T, stokes_measurements))
         stokes_params = np.matmul(stokes_measurements.T, freq_array)
@@ -1213,21 +1213,12 @@ class Tomography:
         # Accidental Correction
         acc = np.zeros_like(coinc)
         if self.conf["DoAccidentalCorrection"] == 1:
-            scalerIndex = np.concatenate((np.ones(nbits - 2), [2, 2]))
-            additiveIndex = np.array([0, 1])
-            for j in range(2, nbits):
-                additiveIndex = np.concatenate(([2 * j], additiveIndex))
             if len(coinc.shape) == 1:
                 acc = acc[:, np.newaxis]
             for j in range(n_coinc):
-                index = bin(j).split("b")[1]
-                index = "0" * (nbits - len(index)) + index
-                index = [int(char) for char in index]
-                index = index * scalerIndex + additiveIndex
-                index = np.array(index, dtype=int)
-                acc[:, j] = np.prod(np.real(sings[:, tuple(index)]), axis=1) * (window[j] * 1e-9 / np.real(times)) ** (
-                    nbits - 1
-                )
+                # Qubit k's singles are in column k (transmit) or nbits + k (reflect)
+                index = np.arange(nbits) + nbits * np.array(list(np.binary_repr(j, nbits)), dtype=int)
+                acc[:, j] = np.prod(sings[:, index], axis=1) * (window[j] * 1e-9 / np.real(times)) ** (nbits - 1)
             if acc.shape != coinc.shape:
                 acc = acc[:, 0]
 
