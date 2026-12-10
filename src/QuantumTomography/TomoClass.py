@@ -1334,17 +1334,14 @@ class Tomography:
             raise ValueError("Number of Counts does not match the number of measurements")
 
         # Determine if 2det/qubit from counts matrix
-        try:
-            if counts.shape[1] == 1:
-                self.conf["NDetectors"] = 1
-            elif counts.shape[1] == self.conf["NQubits"] * 2:
-                self.conf["NDetectors"] = 2
-            else:
-                raise ValueError(
-                    "The second axis of counts does not have the right dimension. Should be 1 or 2*NQubits for 2det"
-                )
-        except:
+        if counts.ndim == 1 or counts.shape[1] == 1:
             self.conf["NDetectors"] = 1
+        elif counts.shape[1] == 2 ** self.conf["NQubits"]:
+            self.conf["NDetectors"] = 2
+        else:
+            raise ValueError(
+                "The second axis of counts does not have the right dimension. Should be 1 or 2**NQubits for 2det"
+            )
 
         ##############
         # efficiency #
@@ -1378,7 +1375,7 @@ class Tomography:
             if isinstance(time, int):
                 time = np.ones(measurements.shape[0])
             elif not (len(time.shape) == 1 and time.shape[0] == measurements.shape[0]):
-                ValueError("Invalid time array")
+                raise ValueError("Invalid time array")
             # Check if singles has right dimensions
             if isinstance(singles, int):
                 if self.conf["NDetectors"] == 1:
