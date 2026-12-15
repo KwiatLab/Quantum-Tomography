@@ -56,7 +56,7 @@ def maxlike_fitness(t, coincidences, accidentals, measurements, overall_norms):
 
 
 """
-maxlike_jacobian(t, coincidences, accidentals, measurements, overall_norms)
+maxlike_jacobian(t, coincidences, accidentals, measurements, overall_norms, floor=0.01)
 Desc: Analytic Jacobian of maxlike_fitness with respect to the t values.
 
 Passed to scipy.optimize.leastsq as Dfun. Without it, leastsq estimates the Jacobian by finite
@@ -65,7 +65,7 @@ differences with a step proportional to |t|, which gives zero or noisy columns f
 
 Parameters
 ----------
-Same as maxlike_fitness.
+Same as maxlike_fitness. floor is the smallest prediction allowed, below which the gradient is zero.
 
 Returns
 -------
@@ -74,13 +74,13 @@ jac : ndarray with shape = (number of measurements, number of t values)
 """
 
 
-def maxlike_jacobian(t, coincidences, accidentals, measurements, overall_norms):
+def maxlike_jacobian(t, coincidences, accidentals, measurements, overall_norms, floor=0.01):
     T = t_matrix(t)
     MT = measurements @ T
     # prediction_j = norm_j * tr(M_j T T^dagger) + accidental_j, as in maxlike_fitness
     prediction = overall_norms * np.real(np.einsum("kij,ij->k", MT, T.conj())) + accidentals
-    clipped = prediction < 0.01
-    prediction = np.maximum(prediction, 0.01)
+    clipped = prediction < floor
+    prediction = np.maximum(prediction, floor)
     # d/dp of (p - n)/sqrt(p); zero where maxlike_fitness clips the prediction
     dr_dp = np.where(clipped, 0.0, (prediction + coincidences) / (2 * prediction**1.5)) * overall_norms
     # d tr(M T T^dagger)/dT_rc = 2 (M T)_rc: real part for a real t value, imaginary part for an imaginary one
