@@ -259,7 +259,7 @@ def runTests(
                 coinc = tomo_input[:, numQubits + 1]
                 window = [100000]
                 n_coinc = 1
-            sings = np.round(2000 * np.random.random(sings.shape))
+            sings = 2000 * np.random.random(sings.shape)
             t = np.random.random(tomo_input.shape[0]) + 1
             acc = np.zeros_like(coinc)
             if len(acc.shape) == 1:
@@ -280,14 +280,12 @@ def runTests(
                 )
             if acc.shape != coinc.shape:
                 acc = acc[:, 0]
-            # Detectors count whole photons, so add a Poisson sample of the expected accidentals
-            measured_acc = np.random.poisson(np.real(acc))
             if test2Det:
                 tomo_input[:, np.arange(1, 2 * numQubits + 1)] = sings
-                tomo_input[:, np.arange(2 * numQubits + 1, 2**numQubits + 2 * numQubits + 1)] = coinc + measured_acc
+                tomo_input[:, np.arange(2 * numQubits + 1, 2**numQubits + 2 * numQubits + 1)] = coinc + acc
             else:
                 tomo_input[:, np.arange(1, numQubits + 1)] = sings
-                tomo_input[:, numQubits + 1] = coinc + measured_acc
+                tomo_input[:, numQubits + 1] = coinc + acc
             Tomo_Object.conf["Window"] = window
             tomo_input[:, 0] = t
 

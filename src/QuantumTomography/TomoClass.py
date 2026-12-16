@@ -20,17 +20,11 @@ from scipy.optimize import leastsq
 import warnings
 from pathlib import Path
 import json
+
 from math import modf
 import tomllib
 import tomli_w
 import re
-
-NORMALISED_COUNTS_MESSAGE = (
-    "The counts are not whole numbers, so they are treated as normalised rather than as photon counts. "
-    "The state is fitted without assuming a photon number, so scaling all counts by a common factor does not "
-    "change it; the fitted intensity and fval are in the units of the counts."
-)
-
 
 """
 Copyright 2020 University of Illinois Board of Trustees.
@@ -129,8 +123,6 @@ class Tomography:
         )
         self.err_functions = ["concurrence", "tangle", "entropy", "linear_entropy", "negativity", "purity"]
         self.mont_carlo_states = list()
-        # normalised_counts: True if the last tomography was given normalised counts (not whole numbers)
-        self.normalised_counts = False
 
     """
     setConfSetting(setting, val)
@@ -391,7 +383,7 @@ class Tomography:
         elif len(intensities) > 0 and len(intensities) != len(singles):
             raise ValueError("Missing intensities for some measurements!")
         self.time = np.array(times)
-        # Normalised counts are kept as they are; see StateTomography for how they are handled
+        # Floats, not ints: normalised counts would otherwise be truncated to 0
         self.singles = np.array(singles, dtype=float)
         self.counts = np.array(coincidences, dtype=float)
         self.intensities = np.array(intensities, dtype=float)
@@ -556,11 +548,8 @@ class Tomography:
     measurements : ndarray shape = ( Number of measurements , 2*NQubits )
         Each row in the matrix is a set of independent measurements.
     counts : ndarray shape = (Number of measurements, NDetectors**NQubits )
-        Each row in the matrix is a set of independent measurements. Give raw photon counts where you can,
-        and put any normalisation in intensities. Counts (or singles) that are not whole numbers are treated
-        as normalised, with a warning: the state is still fitted, and scaling all counts by a common factor
-        does not change it, but Monte Carlo error bars are not computed, and HMLE and accidental correction
-        raise a ValueError, because all three need the number of photons.
+        Each row in the matrix is a set of independent measurements. Error estimation, HMLE and accidental
+        correction assume photon counts; counts normalised by a common factor still give the same state.
     crosstalk : ndarray shape = ( Number of measurements , 2**NQubits,2**NQubits ) (optional)
         The crosstalk matrix to compensate for inefficentcies in your beam splitter.
     efficiency : 1darray with length = NQubits*NDetectors (optional)
@@ -572,8 +561,7 @@ class Tomography:
     window : 1darray with length = NQubits*NDetectors (optional)
         The coincidence window duration for each detector pair.
     error : int (optional)
-        The number of monte carlo states used to estimate the properties of the state. Ignored for
-        normalised counts (see counts).
+        The number of monte carlo states used to estimate the properties of the state.
     intensities : 1darray with length = Number of measurements (optional)
         The relative intensity of each measurement. Used for drift correction.
     method : ['MLE','HMLE','BME','LINER'] (optional)
@@ -629,8 +617,7 @@ class Tomography:
     Parameters
     ----------
     tomo_input : ndarray
-        The input data for the current tomography. Counts and singles that are not whole numbers are
-        treated as normalised (see StateTomography).
+        The input data for the current tomography.
     intensities : 1darray with length = number of measurements (optional)
         Relative pump power (arb. units) during measurement; used for drift correction. Default will be an array of ones
     method : ['MLE','HMLE','BME','LINER'] (optional)
@@ -660,19 +647,6 @@ class Tomography:
 
         # filter the data
         self.last_input = tomo_input
-        if _saveState:
-            self.normalised_counts = not is_whole(tomo_input[:, 1 : 1 + self.getNumSingles() + self.getNumCoinc()])
-        if _saveState and self.normalised_counts:
-            if method.upper() == "HMLE":
-                raise ValueError(
-                    NORMALISED_COUNTS_MESSAGE + " HMLE needs raw photon counts: how much it hedges depends on the "
-                    "number of photons."
-                )
-            if self.conf["DoAccidentalCorrection"] == 1:
-                raise ValueError(
-                    NORMALISED_COUNTS_MESSAGE + " Accidental correction needs raw singles and coincidence counts."
-                )
-            warnings.warn(NORMALISED_COUNTS_MESSAGE + " Monte Carlo error bars are not computed.")
         self.conf["Method"] = method
         [coincidences, measurements_densities, measurements_pures, accidentals, overall_norms] = self.filter_data(
             tomo_input
@@ -1320,11 +1294,8 @@ class Tomography:
     measurements : ndarray shape = ( Number of measurements , 2*NQubits )
         Each row in the matrix is a set of independent measurements.
     counts : ndarray shape = (Number of measurements, NDetectors**NQubits )
-        Each row in the matrix is a set of independent measurements. Give raw photon counts where you can,
-        and put any normalisation in intensities. Counts (or singles) that are not whole numbers are treated
-        as normalised, with a warning: the state is still fitted, and scaling all counts by a common factor
-        does not change it, but Monte Carlo error bars are not computed, and HMLE and accidental correction
-        raise a ValueError, because all three need the number of photons.
+        Each row in the matrix is a set of independent measurements. Error estimation, HMLE and accidental
+        correction assume photon counts; counts normalised by a common factor still give the same state.
     crosstalk : ndarray shape = ( Number of measurements , 2**NQubits,2**NQubits ) (optional)
         The crosstalk matrix to compensate for inefficentcies in your beam splitter.
     efficiency : 1darray with length = NQubits*NDetectors (optional)
@@ -1336,8 +1307,7 @@ class Tomography:
     window : 1darray with length = NQubits*NDetectors (optional)
         The coincidence window duration for each detector pair.
     error : int (optional)
-        The number of monte carlo states used to estimate the properties of the state. Ignored for
-        normalised counts (see counts).
+        The number of monte carlo states used to estimate the properties of the state.
     intensities : 1darray with length = Number of measurements (optional)
         The relative intensity of each measurement. Used for drift correction.
     method : ['MLE','HMLE','BME','LINER'] (optional)
@@ -1812,8 +1782,6 @@ class Tomography:
         # if bounds not set use the conf settings
         if bounds == -1:
             bounds = self.conf["DoErrorEstimation"]
-        if self.normalised_counts:
-            bounds = 0  # Monte Carlo error bars need photon counts
 
         # generate states if needed
         if bounds > len(self.mont_carlo_states) - 1:
@@ -1840,7 +1808,6 @@ class Tomography:
     tomography_states_generator(n)
     Desc: Uses monte carlo simulation to create random states similar to the estimated state.
           The states are also saved under self.mont_carlo_states
-          The counts are resampled as Poisson photon counts, so this raises a ValueError for normalised counts.
 
     Parameters
     ----------
@@ -1859,11 +1826,6 @@ class Tomography:
     """
 
     def tomography_states_generator(self, n):
-        if self.normalised_counts:
-            raise ValueError(
-                "Monte Carlo error estimation resamples the counts as Poisson photon counts, so it needs raw "
-                "counts, not normalised ones."
-            )
         # Save the last data so we can restore it later
         last_input = self.last_input.copy()
 
@@ -1884,6 +1846,13 @@ class Tomography:
             [rhop, intenp, fvalp] = self.StateTomography_Matrix(
                 test_data, self.intensities, method=self.conf["method"], _saveState=False
             )
+            if not np.all(np.isfinite(rhop)):
+                raise ValueError(
+                    "Monte Carlo error estimation failed: a resampled tomography gave an invalid state. "
+                    "Error estimation resamples the counts as photon counts (Poisson noise), so the counts "
+                    "must be the numbers of photons detected. If they were normalised, multiply them back "
+                    "by the total number of photons, or set error=0 and use only the fitted state."
+                )
             self.mont_carlo_states.append([rhop, intenp, fvalp])
         # Restore the last tomo_input matrix to the original one
         self.last_input = last_input
@@ -1901,8 +1870,6 @@ class Tomography:
         # if bounds not set use the conf settings
         if bounds == -1:
             bounds = self.conf["DoErrorEstimation"]
-        if self.normalised_counts:
-            bounds = 0  # Monte Carlo error bars need photon counts
 
         # generate states if needed
         if bounds > len(self.mont_carlo_states) - 1:

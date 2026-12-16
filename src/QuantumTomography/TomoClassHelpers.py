@@ -45,22 +45,14 @@ val : float
 """
 
 
-def is_whole(values):
-    values = np.real(np.asarray(values, dtype=complex))
-    return bool(np.all(np.isclose(values, np.round(values), rtol=0, atol=1e-9)))
-
-
 def prediction_floor(coincidences):
-    """Smallest predicted count allowed in the likelihood.
+    """Smallest predicted count allowed in the likelihood: 1e-6 of the largest count.
 
-    For photon counts this is 0.01 photons. Normalised counts (not whole numbers) have no photon scale,
-    so the floor is 1e-6 of the largest count instead, which makes the fit unchanged when all counts are
-    scaled by a common factor.
+    Relative to the counts, so scaling all counts by a common factor (e.g. normalising them) does not change
+    the fitted state.
     """
-    coincidences = np.abs(np.real(coincidences))
-    if is_whole(coincidences) or not np.any(coincidences > 0):
-        return 0.01
-    return 1e-6 * coincidences.max()
+    largest = np.abs(np.real(coincidences)).max(initial=0)
+    return 1e-6 * largest if largest > 0 else 0.01
 
 
 def maxlike_fitness(t, coincidences, accidentals, measurements, overall_norms, floor=0.01):

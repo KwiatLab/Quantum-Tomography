@@ -69,17 +69,19 @@ and syntax for a data file is provided at the bottom of this readme and also in 
 [rho, intens, fval] = t.run_tomography()
 ```
 ##### Raw and normalised counts
-Give the counts as raw photon counts (whole numbers) where you can, and put any normalisation in the
-intensities (`relative_intensity` in a data file). The error bars come from the counts' Poisson statistics,
-which depend on how many photons were detected, so they need the raw counts.
+Give the counts as photon counts: the number of detection events in each measurement. Put any normalisation in
+the intensities (`relative_intensity` in a data file) instead of dividing the counts.
 
-If the counts or singles are not all whole numbers, they are treated as normalised, and a warning says so:
-- The state is still fitted, without assuming a photon number. Scaling all counts by a common factor (counts
-  summing to 1, rates in kHz, ...) does not change it. Normalising each measurement setting separately (e.g. to
-  probabilities per basis) changes how the settings are weighted, so the state can differ slightly from a fit of
-  the raw counts. The fitted intensity and `fval` are in the units of the counts.
-- Monte Carlo error bars are not computed: `do_error_estimation` is ignored, and properties are reported without errors.
-- `HMLE` and accidental correction raise a `ValueError`, because both depend on the number of photons.
+Counts normalised by a common factor (counts summing to 1, rates in kHz, ...) give the same fitted state as the
+raw counts; the fitted intensity and `fval` are then in the units of the counts. Error estimation, `HMLE` and
+accidental correction, however, assume photon counts, because they depend on how many photons were detected:
+- If you know the factor, multiply the counts back by it before running the tomography.
+- If you don't, use only the fitted state: set `do_error_estimation` to 0, and don't use `HMLE` or accidental
+  correction. Error bars from normalised counts are wrong (too large for counts divided by a factor), and
+  counts much smaller than 1 make error estimation fail with a `ValueError`.
+
+Normalising each measurement setting separately (e.g. to probabilities per basis) changes how the settings are
+weighted, so the state can differ slightly from a fit of the raw counts. Use the intensities for this instead.
 
 ##### Step 4. Optional Methods
 We provide many functions to help describe the state. Properties of the state can be calculated with methods found in
@@ -100,7 +102,7 @@ This file states the configuration of the tomography. The syntax of the file is 
     - Default: `false` 
 - `do_error_estimation`
     - Values : int >= 0
-    - Desc : Number of states used to calculate the errors on the properties of the state. Needs raw counts; ignored for [normalised counts](#raw-and-normalised-counts).
+    - Desc : Number of states used to calculate the errors on the properties of the state. Assumes [photon counts](#raw-and-normalised-counts).
     - Default : 0
 - `do_drift_correction`
     - Values : `true` or `false`
@@ -108,7 +110,7 @@ This file states the configuration of the tomography. The syntax of the file is 
     - Default : `false`
 - `do_accidental_correction`
     - Values : `true` or `false` 
-    - Desc : Whether of not you want to perform accidental corrections on the state. Needs raw counts and singles ([normalised counts](#raw-and-normalised-counts) raise an error).
+    - Desc : Whether of not you want to perform accidental corrections on the state. Assumes [photon counts](#raw-and-normalised-counts).
     - Default : `false`
 - `starting_matrix`
     - Values : 2d array
@@ -116,7 +118,7 @@ This file states the configuration of the tomography. The syntax of the file is 
     - Default : None (will do a linear inversion prior to MLE)
 - `method`
     - Values : `"MLE"` or `"HMLE"`
-    - Desc : Which type of estimation to use. Currently the options are maximum likelihood and hedged maximum likelihood. `"HMLE"` needs raw counts ([normalised counts](#raw-and-normalised-counts) raise an error).
+    - Desc : Which type of estimation to use. Currently the options are maximum likelihood and hedged maximum likelihood. `"HMLE"` assumes [photon counts](#raw-and-normalised-counts).
     - Default: `"MLE"`
 - `beta`
     - Values : 0 to 0.5, depending on purity of state and total number of measurements.  
@@ -169,7 +171,7 @@ This file states the data of the measurement and any metadata relating to the me
         -  `basis (List[str])`: List of strings describing the measurements on each qubit that correspond to the keys in `measurement_states`
             - Example (1 qubit): `"basis" : ["H"]`
             - Example (2 qubits): `"basis" : ["H", "V"]`
-        -  `counts (List[int])`: List of counts for this measurement given in the format [singles, coincidences]. Note that the singles are optional for the 2 qubit case if you don't want to do accidental correction. Give the raw number of detection events where you can, and put any normalisation in `relative_intensity`. Normalised counts (not whole numbers) are accepted with some limits; see [Raw and normalised counts](#raw-and-normalised-counts).
+        -  `counts (List[int])`: List of counts for this measurement given in the format [singles, coincidences]. Note that the singles are optional for the 2 qubit case if you don't want to do accidental correction. Give the number of detection events; see [Raw and normalised counts](#raw-and-normalised-counts).
             - Example (1 qubit, 1 detector): `"counts": [50]`
             - Example (2 qubits, 1 detector): `"counts": [100, 200, 20]` where the first two entries are singles counts for each qubit, and the third is the coincidence counts between the pair of detectors.
             - Example (2 qubits, 2 detectors): `"counts": [100, 200, 20]` where the first two entries are singles counts for each qubit, and the third is the coincidence counts between the pair of detectors.
@@ -297,11 +299,11 @@ conf settings just like you would set a python dictionary. These are the followi
     - Default : 'no'
 - 'DoAccidentalCorrection'
     - Values : 'no' or 'yes'
-    - Desc : Whether of not you want to perform accidental corrections on the state. Needs raw counts and singles ([normalised counts](#raw-and-normalised-counts) raise an error).
+    - Desc : Whether of not you want to perform accidental corrections on the state. Assumes [photon counts](#raw-and-normalised-counts).
     - Default : 'no'
 - 'DoErrorEstimation'
     - Values : >=0
-    - Desc : Number of states used to calculate the errors on the properties of the state. Needs raw counts; ignored for [normalised counts](#raw-and-normalised-counts).
+    - Desc : Number of states used to calculate the errors on the properties of the state. Assumes [photon counts](#raw-and-normalised-counts).
     - Default : 0
 - 'Window'
     - Values : 0 or array like, dimension = 1

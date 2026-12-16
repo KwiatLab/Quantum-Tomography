@@ -1,8 +1,7 @@
-"""Regression tests: normalised counts are fitted independently of their scale, without Poisson error bars."""
+"""Regression tests: normalised counts give the raw-count state, and error estimation on them fails clearly."""
 
 import copy
 import json
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -42,8 +41,7 @@ def test_json_counts_normalised_to_sum_1_give_the_raw_counts_state():
     for datum in data["data"]:
         datum["counts"] = [c / total for c in datum["counts"]]
     normalised = import_json(data)
-    with pytest.warns(UserWarning, match="treated as normalised"):
-        normalised.run_tomography()
+    normalised.run_tomography()
 
     np.testing.assert_allclose(normalised.last_rho, raw.last_rho, atol=1e-5)
 
@@ -55,39 +53,31 @@ def test_json_accepts_whole_number_floats():
     np.testing.assert_array_equal(import_json(data).counts, import_json(BELL).counts)
 
 
-@pytest.mark.filterwarnings("ignore:The counts are not whole numbers")
 def test_fitted_state_does_not_depend_on_the_normalisation():
     counts = np.array([datum["counts"][2] for datum in bell_counts(1)["data"]], dtype=float)
     raw = fit(counts)
-    for scale in [1 / counts.sum(), 1e-3 / np.pi, 1e-7]:
+    for scale in [1 / counts.sum(), 1e-3 / np.pi, 1e-7, 1e3]:
         np.testing.assert_allclose(fit(counts * scale), raw, atol=1e-5)
 
 
-@pytest.mark.filterwarnings("ignore:The counts are not whole numbers")
-def test_normalised_counts_have_no_monte_carlo_error_bars():
-    t = qLib.Tomography(1)
-    t.StateTomography(t.getStandardBasis(1, 1), np.array([0.5, 0.5, 0.25, 0.75, 0.5, 0.5]), error=3)
-    assert all(err == "NA" for err in t.getProperties()[:, 2])
-    with pytest.raises(ValueError, match="raw"):
-        t.tomography_states_generator(3)
+def test_error_estimation_on_counts_summing_to_1_raises_a_clear_error():
+    counts = np.array([datum["counts"][2] for datum in bell_counts(2)["data"]], dtype=float)
+    t = qLib.Tomography(2)
+    t.StateTomography(t.getStandardBasis(2, 1), counts / counts.sum(), error=10)
+    with pytest.raises(ValueError, match="resamples the counts as photon counts"):
+        t.getProperties()
 
 
-def test_normalised_counts_reject_hmle_and_accidental_correction():
-    counts = np.array([0.5, 0.5, 0.25, 0.75, 0.5, 0.5])
+def test_counts_that_are_not_whole_numbers_still_work_with_every_option():
+    counts = np.array([50.5, 49.5, 25.2, 74.8, 50.1, 49.9])
     t = qLib.Tomography(1)
     t.conf["Beta"] = 0.1
-    with pytest.raises(ValueError, match="HMLE needs raw photon counts"):
-        t.StateTomography(t.getStandardBasis(1, 1), counts, method="HMLE")
-    t = qLib.Tomography(1)
-    t.conf["DoAccidentalCorrection"] = 1
-    with pytest.raises(ValueError, match="Accidental correction needs raw"):
-        t.StateTomography(t.getStandardBasis(1, 1), counts, singles=np.ones((6, 1)) * 0.5, time=np.ones(6), window=1)
-
-
-def test_raw_counts_do_not_warn():
-    t = qLib.Tomography(1)
-    with warnings.catch_warnings():
-        warnings.filterwarnings("error", message=".*normalised.*")
-        t.StateTomography(t.getStandardBasis(1, 1), np.array([50, 50, 25, 75, 50, 50]), error=3)
+    t.StateTomography(t.getStandardBasis(1, 1), counts, method="HMLE", error=3)
     errors = {name: err for name, _, err in t.getProperties()}
     assert errors["purity"] != "NA"
+    bell = np.array([datum["counts"][2] for datum in bell_counts(3)["data"]]) * 1.5
+    t = qLib.Tomography(2)
+    t.conf["DoAccidentalCorrection"] = 1
+    singles = np.full((len(bell), 2), 1e3 + 0.5)
+    t.StateTomography(t.getStandardBasis(2, 1), bell, singles=singles, time=np.ones(len(bell)), window=np.ones(1))
+    assert np.all(np.isfinite(t.last_rho))
