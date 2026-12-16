@@ -45,12 +45,22 @@ val : float
 """
 
 
-def maxlike_fitness(t, coincidences, accidentals, measurements, overall_norms):
+def prediction_floor(coincidences):
+    """Smallest predicted count allowed in the likelihood: 1e-6 of the largest count.
+
+    Relative to the counts, so scaling all counts by a common factor (e.g. normalising them) does not change
+    the fitted state.
+    """
+    largest = np.abs(np.real(coincidences)).max(initial=0)
+    return 1e-6 * largest if largest > 0 else 0.01
+
+
+def maxlike_fitness(t, coincidences, accidentals, measurements, overall_norms, floor=0.01):
     rhog = t_to_density(t, normalize=False)
     prediction = np.zeros_like(coincidences)
     for j in range(len(prediction)):
         prediction[j] = overall_norms[j] * np.real(np.trace(np.dot(measurements[j, :, :], rhog))) + accidentals[j]
-        prediction[j] = np.max([prediction[j], 0.01])
+        prediction[j] = np.max([prediction[j], floor])
     log_like = (prediction - coincidences) / np.sqrt(prediction)
     return np.real(log_like)
 

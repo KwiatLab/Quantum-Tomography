@@ -383,9 +383,10 @@ class Tomography:
         elif len(intensities) > 0 and len(intensities) != len(singles):
             raise ValueError("Missing intensities for some measurements!")
         self.time = np.array(times)
-        self.singles = np.array(singles, dtype=int)
-        self.counts = np.array(coincidences, dtype=int)
-        self.intensities = intensities
+        # Floats, not ints: normalised counts would otherwise be truncated to 0
+        self.singles = np.array(singles, dtype=float)
+        self.counts = np.array(coincidences, dtype=float)
+        self.intensities = np.array(intensities, dtype=float)
         self.conf["Efficiency"] = np.array(efficiencies)
         self.conf["Window"] = window
         if "crosstalk" in json_dict:
@@ -547,7 +548,8 @@ class Tomography:
     measurements : ndarray shape = ( Number of measurements , 2*NQubits )
         Each row in the matrix is a set of independent measurements.
     counts : ndarray shape = (Number of measurements, NDetectors**NQubits )
-        Each row in the matrix is a set of independent measurements.
+        Each row in the matrix is a set of independent measurements. Error estimation, HMLE and accidental
+        correction assume photon counts; counts normalised by a common factor still give the same state.
     crosstalk : ndarray shape = ( Number of measurements , 2**NQubits,2**NQubits ) (optional)
         The crosstalk matrix to compensate for inefficentcies in your beam splitter.
     efficiency : 1darray with length = NQubits*NDetectors (optional)
@@ -747,17 +749,20 @@ class Tomography:
         coincidences = np.real(coincidences)
         coincidences = coincidences.flatten()
         accidentals = accidentals.flatten()
+        floor = prediction_floor(coincidences)
 
         final_tvals = leastsq(
             maxlike_fitness,
             np.real(starting_tvals),
-            args=(coincidences, accidentals, measurements, overall_norms),
+            args=(coincidences, accidentals, measurements, overall_norms, floor),
             ftol=self.conf["ftol"],
             xtol=self.conf["xtol"],
             gtol=self.conf["gtol"],
             maxfev=self.conf["maxfev"],
         )[0]
-        fvalp = np.sum(maxlike_fitness(final_tvals, coincidences, accidentals, measurements, overall_norms) ** 2)
+        fvalp = np.sum(
+            maxlike_fitness(final_tvals, coincidences, accidentals, measurements, overall_norms, floor) ** 2
+        )
 
         final_matrix = t_to_density(final_tvals, normalize=False)
         intensity = np.trace(final_matrix)
@@ -1289,7 +1294,8 @@ class Tomography:
     measurements : ndarray shape = ( Number of measurements , 2*NQubits )
         Each row in the matrix is a set of independent measurements.
     counts : ndarray shape = (Number of measurements, NDetectors**NQubits )
-        Each row in the matrix is a set of independent measurements.
+        Each row in the matrix is a set of independent measurements. Error estimation, HMLE and accidental
+        correction assume photon counts; counts normalised by a common factor still give the same state.
     crosstalk : ndarray shape = ( Number of measurements , 2**NQubits,2**NQubits ) (optional)
         The crosstalk matrix to compensate for inefficentcies in your beam splitter.
     efficiency : 1darray with length = NQubits*NDetectors (optional)
@@ -1840,6 +1846,14 @@ class Tomography:
             [rhop, intenp, fvalp] = self.StateTomography_Matrix(
                 test_data, self.intensities, method=self.conf["method"], _saveState=False
             )
+            if not np.all(np.isfinite(rhop)):
+                self.last_input = last_input
+                raise ValueError(
+                    "Monte Carlo error estimation failed: a resampled tomography gave an invalid state. "
+                    "Error estimation resamples the counts as photon counts (Poisson noise), so it needs the "
+                    "numbers of photons detected, and enough of them. If the counts were normalised, multiply "
+                    "them back by the total number of photons; otherwise set error=0 and use only the fitted state."
+                )
             self.mont_carlo_states.append([rhop, intenp, fvalp])
         # Restore the last tomo_input matrix to the original one
         self.last_input = last_input
