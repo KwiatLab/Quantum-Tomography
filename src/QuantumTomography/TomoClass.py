@@ -1847,11 +1847,12 @@ class Tomography:
                 test_data, self.intensities, method=self.conf["method"], _saveState=False
             )
             if not np.all(np.isfinite(rhop)):
+                self.last_input = last_input
                 raise ValueError(
                     "Monte Carlo error estimation failed: a resampled tomography gave an invalid state. "
-                    "Error estimation resamples the counts as photon counts (Poisson noise), so the counts "
-                    "must be the numbers of photons detected. If they were normalised, multiply them back "
-                    "by the total number of photons, or set error=0 and use only the fitted state."
+                    "Error estimation resamples the counts as photon counts (Poisson noise), so it needs the "
+                    "numbers of photons detected, and enough of them. If the counts were normalised, multiply "
+                    "them back by the total number of photons; otherwise set error=0 and use only the fitted state."
                 )
             self.mont_carlo_states.append([rhop, intenp, fvalp])
         # Restore the last tomo_input matrix to the original one

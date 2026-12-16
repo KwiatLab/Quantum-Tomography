@@ -66,6 +66,8 @@ def test_error_estimation_on_counts_summing_to_1_raises_a_clear_error():
     t.StateTomography(t.getStandardBasis(2, 1), counts / counts.sum(), error=10)
     with pytest.raises(ValueError, match="resamples the counts as photon counts"):
         t.getProperties()
+    # The tomography's own data is restored, not left as a resampled copy
+    np.testing.assert_array_equal(t.getCoincidences(), counts / counts.sum())
 
 
 def test_counts_that_are_not_whole_numbers_still_work_with_every_option():
