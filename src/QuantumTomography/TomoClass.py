@@ -743,6 +743,7 @@ class Tomography:
             maxlike_fitness,
             np.real(starting_tvals),
             args=(coincidences, accidentals, measurements, overall_norms),
+            Dfun=maxlike_jacobian,
             ftol=self.conf["ftol"],
             xtol=self.conf["xtol"],
             gtol=self.conf["gtol"],
