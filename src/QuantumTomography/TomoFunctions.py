@@ -56,14 +56,18 @@ def log_likelyhood(intensity, givenState, coincidences, measurements, accidental
     if len(givenState.shape) == 1:
         givenState = t_to_density(givenState)
     # Calculate expected averages
-    Averages = np.zeros_like(coincidences, dtype=np.float)
+    Averages = np.zeros_like(coincidences, dtype=float)
     givenState = intensity * givenState
     for j in range(len(Averages)):
         Averages[j] = overall_norms[j] * np.real(np.trace(np.matmul(measurements[j], givenState))) + accidentals[j]
-        # Avoid dividing by zero for pure states
-        if Averages[j] == 0:
-            Averages[j] == 1
-    val = (Averages - coincidences) ** 2 / (2 * Averages)
+    # As a prediction tends to zero from above, its contribution tends to
+    # zero for an empty bin and to infinity for a nonzero observation.
+    val = np.divide(
+        (Averages - coincidences) ** 2,
+        2 * Averages,
+        out=np.where(np.asarray(coincidences) == 0, 0.0, np.inf),
+        where=Averages != 0,
+    )
     return sum(val)
 
 
