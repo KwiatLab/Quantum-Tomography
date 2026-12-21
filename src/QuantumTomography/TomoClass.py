@@ -357,7 +357,7 @@ class Tomography:
             window = np.array(window)
         else:
             efficiencies = np.ones(self.conf["NDetectors"] ** self.conf["NQubits"])
-            window = detector_coincidence_window
+            window = 0 if detector_coincidence_window is None else detector_coincidence_window
             for datum in json_dict["data"]:
                 idx = get_highest_fold_coincidence_count_index(len(datum["basis"]))
                 singles.append(np.array(datum["counts"])[0 : len(datum["basis"])])
