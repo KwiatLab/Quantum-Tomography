@@ -262,11 +262,7 @@ class Tomography:
         orthogonal_bases = {}
         for key1, measurement_1 in json_dict["measurement_states"].items():
             for key2, measurement_2 in json_dict["measurement_states"].items():
-                if isStateVector(measurement_1):
-                    measurement_1 = np.outer(measurement_1, measurement_1.conj().T)
-                    measurement_2 = np.outer(measurement_2, measurement_2.conj().T)
-                orthogonal_check = measurement_1 @ measurement_2
-                if (orthogonal_check == np.zeros_like(measurement_1)).all() and key1 not in orthogonal_bases:
+                if key1 not in orthogonal_bases and np.isclose(np.vdot(measurement_1, measurement_2), 0):
                     orthogonal_bases[key1] = key2
         singles = []
         coincidences = []
@@ -276,11 +272,9 @@ class Tomography:
         if self.conf["NDetectors"] > 1:
             measurements = []
             all_meas_projectors = get_all_measurements_from_data(json_dict)
-            if "relative_efficiency" in json_dict and not all(
-                ["detectors_used" in datum for datum in json_dict["data"]]
-            ):
+            if not all("detectors_used" in datum for datum in json_dict["data"]):
                 raise ValueError(
-                    "Need to have 'detectors_used' fields filled out in your data array if using more than 1 detector per qubit and you want to account for detector efficiencies!"
+                    "Need to have 'detectors_used' fields filled out in your data array if using more than 1 detector per qubit!"
                 )
             # Find out which measurements occured simultaneously (for normalization)
             simultaneous_measurements = []
@@ -301,7 +295,8 @@ class Tomography:
             # Construct the measurement basis list, singles and coincidences
             # based on the simultaneous measurements
             for measurement in simultaneous_measurements:
-                basis_names = [json_dict["data"][k]["basis"] for k in measurement]
+                # Order by detector so that count k is outcome k (transmit = 0, reflect = 1 per qubit)
+                measurement.sort(key=lambda k: json_dict["data"][k]["detectors_used"])
                 # Get the projectors corresponding to the measurement from simultaneous_measurements
                 measurements.append([all_meas_projectors[k] for k in measurement])
                 # Get all the data corresponding to the measurements that happened
@@ -325,12 +320,8 @@ class Tomography:
                 and VV will all have relative_intensity to be defined as 0.9.)
                 """
                 if "relative_intensity" in measurement_data[0]:
-                    measurement_norm = measurement_data[0]["relative_intensity"]
-                else:
-                    measurement_norm = 1
-                # TODO: This will only get the data based on the last simultaneous measurement
-                # Is there a case where we can't use only one of the simultaneous measurements
-                # to get the efficiency and window?
+                    intensities.append(float(measurement_data[0]["relative_intensity"]))
+                # Every group is in detector order, so these are the same for each group
                 efficiencies = []
                 window = []
                 # Get the singles counts for each detector involved in this measurement
@@ -385,7 +376,7 @@ class Tomography:
         self.time = np.array(times)
         self.singles = np.array(singles, dtype=int)
         self.counts = np.array(coincidences, dtype=int)
-        self.intensities = intensities
+        self.intensities = np.array(intensities, dtype=float)
         self.conf["Efficiency"] = np.array(efficiencies)
         self.conf["Window"] = window
         if "crosstalk" in json_dict:
