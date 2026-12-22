@@ -300,7 +300,8 @@ class Tomography:
                 # A tie would make the outcome columns depend on input order.
                 detector_tuples = {tuple(json_dict["data"][k]["detectors_used"]) for k in measurement}
                 if len(detector_tuples) != len(measurement):
-                    raise ValueError("duplicate detectors_used within one simultaneous measurement")
+                    msg = "duplicate detectors_used within one simultaneous measurement"
+                    raise ValueError(msg)
                 # Get the projectors corresponding to the measurement from simultaneous_measurements
                 measurements.append([all_meas_projectors[k] for k in measurement])
                 # Get all the data corresponding to the measurements that happened

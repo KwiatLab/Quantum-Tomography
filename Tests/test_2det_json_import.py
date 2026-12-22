@@ -71,3 +71,16 @@ def test_duplicate_detector_tuple_within_setting_raises(swap):
         records[hh], records[hv] = records[hv], records[hh]
     with pytest.raises(ValueError, match="duplicate detectors_used"):
         qLib.Tomography()._import_data(data)
+
+
+def test_detector_tuples_can_be_reused_across_settings():
+    data = copy.deepcopy(TWO_DET)
+    rows = {"".join(row["basis"]): row for row in data["data"]}
+    # Give every outcome a distinct count so even a swap of equal bins is visible.
+    for count, basis in enumerate(("HH", "HV", "VH", "VV", "HD", "HA", "VD", "VA"), start=1):
+        rows[basis]["counts"][-1] = count
+    # Interleave two settings that use the same four detector tuples.
+    data["data"] = [rows[key] for key in ("HV", "VD", "VV", "HD", "VH", "VA", "HH", "HA")]
+    tomo = qLib.Tomography()
+    tomo._import_data(data)
+    npt.assert_array_equal(sorted(tomo.counts.tolist()), [[1, 2, 3, 4], [5, 6, 7, 8]])
