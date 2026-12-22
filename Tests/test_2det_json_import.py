@@ -56,3 +56,31 @@ def test_missing_detectors_used_raises():
         del datum["detectors_used"]
     with pytest.raises(ValueError, match="detectors_used"):
         run_json(data)
+
+
+@pytest.mark.parametrize("swap", [False, True])
+def test_duplicate_detector_tuple_within_setting_raises(swap):
+    data = copy.deepcopy(TWO_DET)
+    records = data["data"]
+    indices = {"".join(row["basis"]): i for i, row in enumerate(records)}
+    hh, hv = indices["HH"], indices["HV"]
+    # With the same detector IDs, sorting preserves input order for these
+    # two different outcomes and can put either count in the first column.
+    records[hv]["detectors_used"] = records[hh]["detectors_used"].copy()
+    if swap:
+        records[hh], records[hv] = records[hv], records[hh]
+    with pytest.raises(ValueError, match="duplicate detectors_used"):
+        qLib.Tomography()._import_data(data)
+
+
+def test_detector_tuples_can_be_reused_across_settings():
+    data = copy.deepcopy(TWO_DET)
+    rows = {"".join(row["basis"]): row for row in data["data"]}
+    # Give every outcome a distinct count so even a swap of equal bins is visible.
+    for count, basis in enumerate(("HH", "HV", "VH", "VV", "HD", "HA", "VD", "VA"), start=1):
+        rows[basis]["counts"][-1] = count
+    # Interleave two settings that use the same four detector tuples.
+    data["data"] = [rows[key] for key in ("HV", "VD", "VV", "HD", "VH", "VA", "HH", "HA")]
+    tomo = qLib.Tomography()
+    tomo._import_data(data)
+    npt.assert_array_equal(sorted(tomo.counts.tolist()), [[1, 2, 3, 4], [5, 6, 7, 8]])
